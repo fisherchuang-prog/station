@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>捷運站務員：禁止飲食大作戰</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0b132b;
+      color: #f8fafc;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+      overflow: hidden;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #102a43;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+    /* 頂部 HUD */
+    header {
+      z-index: 20;
+      background: linear-gradient(90deg, #0b3c5d, #0f4c81);
+      border-bottom: 3px solid #00a896;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .hud-pill {
+      background: rgba(11, 19, 43, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 10px;
+      padding: 4px 9px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+    }
+    .hud-pill.police-pill {
+      border-color: rgba(250, 204, 21, 0.75);
+      background: rgba(30, 58, 138, 0.85);
+    }
+    .hud-label { color: #7dd3fc; font-size: 12px; }
+    .hud-value { color: #fde047; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .hud-wave { color: #6ee7b7; font-size: 12px; }
+    .kpi-bar-wrap {
+      width: 68px;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid #94a3b8;
+    }
+    .kpi-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+    #mute-btn {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #64748b;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    #mute-btn:hover { background: #334155; }
+
+    /* 畫布容器 */
+    #canvas-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #e2e8f0;
+    }
+
+    /* 覆蓋層 (開始畫面 / 結束畫面) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(11, 19, 43, 0.9);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #162a45;
+      border: 2px solid #38bdf8;
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+    .card.gameover-card {
+      border-color: #f43f5e;
+    }
+    .badge-tag {
+      display: inline-block;
+      background: #0284c7;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 12px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      color: #fde047;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    h2.gameover-title {
+      margin: 6px 0 8px;
+      font-size: 22px;
+      color: #fb7185;
+      line-height: 1.35;
+    }
+    .subtitle {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .subtitle .yellow { color: #fde047; font-weight: 800; text-decoration: underline; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+    .info-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .info-box.warn-box { border-color: rgba(56, 189, 248, 0.65); }
+    .info-box.ticket-box { border-color: rgba(251, 146, 60, 0.65); }
+    .info-title { font-weight: 800; font-size: 12px; margin-bottom: 2px; }
+    .info-title.sky { color: #7dd3fc; }
+    .info-title.orange { color: #fdba74; }
+    .info-title.yellow { color: #fde047; }
+
+    .legend-box {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 9px 10px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      text-align: left;
+    }
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 8px;
+      margin-top: 5px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; color: #e2e8f0; }
+    .hp-tag {
+      margin-left: auto;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #fde047;
+    }
+    .hp-tag.danger { color: #fb7185; }
+
+    .police-note {
+      background: rgba(23, 37, 84, 0.9);
+      border: 1px solid rgba(250, 204, 21, 0.6);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      color: #fef08a;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 12px 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; }
+    .stat-row span:first-child { color: #94a3b8; }
+    .stat-row span:last-child { font-weight: 900; color: #fde047; font-size: 17px; }
+
+    .primary-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      background: linear-gradient(180deg, #facc15, #eab308);
+      color: #0f172a;
+      box-shadow: 0 4px 0 #a16207;
+      transition: transform 0.08s ease;
+    }
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #a16207;
+    }
+    .primary-btn.blue {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      box-shadow: 0 4px 0 #075985;
+    }
+
+    /* 底部操作列 */
+    footer {
+      z-index: 20;
+      background: #0f172a;
+      border-top: 2px solid #334155;
+      padding: 8px 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .move-group {
+      display: flex;
+      gap: 6px;
+    }
+    .action-group {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+      justify-content: flex-end;
+    }
+    .ctrl-btn {
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 12px;
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.06s ease;
+    }
+    .ctrl-btn:active {
+      transform: translateY(2px);
+    }
+    .move-btn {
+      width: 44px;
+      height: 46px;
+      background: #334155;
+      font-size: 18px;
+      box-shadow: 0 3px 0 #1e293b;
+    }
+    .shoot-btn {
+      flex: 1;
+      max-width: 118px;
+      height: 46px;
+      font-size: 11px;
+      padding: 2px 4px;
+    }
+    .shoot-btn.warn {
+      background: linear-gradient(180deg, #0ea5e9, #0284c7);
+      box-shadow: 0 3px 0 #075985;
+    }
+    .shoot-btn.ticket {
+      background: linear-gradient(180deg, #f97316, #ea580c);
+      box-shadow: 0 3px 0 #9a3412;
+    }
+    .shoot-btn.police {
+      background: linear-gradient(180deg, #eab308, #ca8a04);
+      color: #0f172a;
+      box-shadow: 0 3px 0 #854d0e;
+      max-width: 92px;
+    }
+    .shoot-btn.police.disabled {
+      background: #334155;
+      color: #94a3b8;
+      box-shadow: 0 3px 0 #1e293b;
+      opacity: 0.7;
+    }
+    .btn-key {
+      font-size: 9px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+    .cd-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.85);
+    }
+
+    @media (max-width: 420px) {
+      .move-btn { width: 38px; height: 44px; font-size: 16px; }
+      .shoot-btn { height: 44px; font-size: 10px; }
+      header { padding: 6px 8px; }
+      .kpi-bar-wrap { width: 52px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- 頂部 HUD -->
+    <header>
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">分數</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">時段</span>
+          <span id="hud-wave" class="hud-wave">平日離峰</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill police-pill" title="呼叫捷警次數 (按 A 鍵)">
+          <span>👮</span>
+          <span id="hud-police" class="hud-value" style="font-size:14px;">1</span>
+        </div>
+        <div class="hud-pill" title="站務員 KPI / 血量">
+          <span class="hud-label">KPI</span>
+          <div class="kpi-bar-wrap">
+            <div id="kpi-bar" class="kpi-bar-fill"></div>
+          </div>
+          <span id="hud-hp" style="font-size:12px; color:#6ee7b7; min-width:24px; text-align:right;">5</span>
+        </div>
+        <button id="mute-btn" title="切換音效">🔊</button>
+      </div>
+    </header>
+
+    <!-- 遊戲畫布容器 -->
+    <div id="canvas-container">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 開始畫面 -->
+      <div id="start-overlay" class="overlay">
+        <div class="card">
+          <div class="badge-tag">台北捷運站務模擬</div>
+          <h1>捷運站務員：禁止飲食大作戰</h1>
+          <p class="subtitle">
+            旅客必須跨過非付費區的 <span class="yellow">黃色禁止飲食線</span> 後才能勸導或開單！
+            誤射未跨線旅客或無辜旅客會被扣分與扣 KPI。
+          </p>
+
+          <div class="grid-2">
+            <div class="info-box warn-box">
+              <div class="info-title sky">🚫 禁止飲食（威力 1）</div>
+              速度快、冷卻短<br />
+              按鍵：<b>Z / 空白鍵 / 左鍵</b>
+            </div>
+            <div class="info-box ticket-box">
+              <div class="info-title orange">🧾 開你罰單（威力 2）</div>
+              速度慢、冷卻長<br />
+              按鍵：<b>X / Shift / 右鍵</b>
+            </div>
+          </div>
+
+          <div class="legend-box">
+            <div style="text-align:center; font-weight:800; color:#f8fafc;">旅客血量圖鑑</div>
+            <div class="legend-grid">
+              <div class="legend-item"><span>🧋 喝飲料</span><span class="hp-tag">HP 1</span></div>
+              <div class="legend-item"><span>🍗 吃雞排</span><span class="hp-tag">HP 2</span></div>
+              <div class="legend-item"><span>💧 喝水</span><span class="hp-tag">HP 3</span></div>
+              <div class="legend-item"><span>🍱 吃便當</span><span class="hp-tag">HP 4</span></div>
+              <div class="legend-item" style="grid-column: span 2; justify-content: center; border-top: 1px solid #334155; padding-top: 4px;">
+                <span>😊 無辜旅客（沒有飲食）</span>
+                <span class="hp-tag danger" style="margin-left:8px;">勿射！扣分</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="police-note">
+            👮 <b>【呼叫捷警】</b>：場上會隨機掉落捷警徽章，撿取後按 <b>A 鍵</b>（或下方按鈕），
+            立即清空所有已越線的違規者（完全不傷及無辜旅客）！
+          </div>
+
+          <button id="start-btn" class="primary-btn">開始執勤</button>
+        </div>
+      </div>
+
+      <!-- 遊戲結束畫面 -->
+      <div id="gameover-overlay" class="overlay hidden">
+        <div class="card gameover-card">
+          <div style="font-size:44px;">📱</div>
+          <h2 class="gameover-title">被發上 threads 又要寫報告</h2>
+          <p class="subtitle" style="margin-bottom:6px;">
+            KPI 歸零了！明天記得準時交檢討報告...
+          </p>
+
+          <div class="stat-box">
+            <div class="stat-row">
+              <span>最終分數</span>
+              <span id="final-score">0</span>
+            </div>
+            <div class="stat-row">
+              <span>最高執勤時段</span>
+              <span id="final-wave" style="color:#6ee7b7; font-size:15px;">平日離峰</span>
+            </div>
+            <div class="stat-row">
+              <span>成功取締人數</span>
+              <span id="final-caught" style="color:#7dd3fc; font-size:15px;">0 人</span>
+            </div>
+          </div>
+
+          <button id="restart-btn" class="primary-btn blue">重新執勤</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部操作列 -->
+    <footer>
+      <div class="move-group">
+        <button id="btn-left" class="ctrl-btn move-btn" aria-label="向左移動">◀</button>
+        <button id="btn-right" class="ctrl-btn move-btn" aria-label="向右移動">▶</button>
+      </div>
+
+      <div class="action-group">
+        <button id="btn-police" class="ctrl-btn shoot-btn police" aria-label="呼叫捷警">
+          <span>👮 捷警(<span id="btn-police-count">1</span>)</span>
+          <span class="btn-key">A 鍵</span>
+        </button>
+        <button id="btn-warn" class="ctrl-btn shoot-btn warn" aria-label="禁止飲食">
+          <span>🚫 禁止飲食</span>
+          <span class="btn-key">Z / 空白</span>
+          <div id="cd-warn" class="cd-bar"></div>
+        </button>
+        <button id="btn-ticket" class="ctrl-btn shoot-btn ticket" aria-label="開你罰單">
+          <span>🧾 開你罰單</span>
+          <span class="btn-key">X / Shift</span>
+          <div id="cd-ticket" class="cd-bar"></div>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Web Audio API 合成音效系統（完全離線）
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      }
+      gateBeep() {
+        this.playTone(1380, 'sine', 0.08, 0.055);
+      }
+      shootWarn() {
+        this.playTone(680, 'triangle', 0.09, 0.09, 980);
+      }
+      shootTicket() {
+        this.playTone(300, 'square', 0.13, 0.09, 150);
+      }
+      hit() {
+        this.playTone(420, 'triangle', 0.07, 0.1, 280);
+      }
+      defeat() {
+        this.playTone(523, 'triangle', 0.08, 0.11);
+        setTimeout(() => this.playTone(659, 'triangle', 0.08, 0.11), 55);
+        setTimeout(() => this.playTone(784, 'triangle', 0.14, 0.11), 110);
+      }
+      pickup() {
+        this.playTone(660, 'sine', 0.08, 0.1);
+        setTimeout(() => this.playTone(880, 'sine', 0.08, 0.1), 70);
+        setTimeout(() => this.playTone(1174, 'sine', 0.16, 0.12), 140);
+      }
+      policeSiren() {
+        // 捷警警報音
+        const freqs = [720, 1020, 720, 1020, 720, 1180];
+        freqs.forEach((f, idx) => {
+          setTimeout(() => this.playTone(f, 'sawtooth', 0.11, 0.08), idx * 95);
+        });
+      }
+      error() {
+        this.playTone(190, 'sawtooth', 0.22, 0.11, 115);
+      }
+      damage() {
+        this.playTone(210, 'sawtooth', 0.15, 0.13, 95);
+        setTimeout(() => this.playTone(145, 'sawtooth', 0.22, 0.13, 70), 90);
+      }
+      gameOver() {
+        const notes = [392, 349, 311, 261];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, 'sawtooth', 0.24, 0.1), i * 170);
+        });
+      }
+    }
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 2. DOM 與畫布初始化
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvas-container');
+
+    const hudScore = document.getElementById('hud-score');
+    const hudWave = document.getElementById('hud-wave');
+    const hudPolice = document.getElementById('hud-police');
+    const hudHp = document.getElementById('hud-hp');
+    const kpiBar = document.getElementById('kpi-bar');
+    const btnPolice = document.getElementById('btn-police');
+    const btnPoliceCount = document.getElementById('btn-police-count');
+    const cdWarnEl = document.getElementById('cd-warn');
+    const cdTicketEl = document.getElementById('cd-ticket');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const finalScoreEl = document.getElementById('final-score');
+    const finalWaveEl = document.getElementById('final-wave');
+    const finalCaughtEl = document.getElementById('final-caught');
+    const muteBtn = document.getElementById('mute-btn');
+
+    let W = 600;
+    let H = 700;
+    let yellowLineY = 120; // 往非付費區退開
+    let gateY = 215;       // 閘門位於黃線下方，中間有明顯間隔
+
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      W = rect.width;
+      H = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 讓黃色禁止飲食線位在非付費區偏上方，與閘門保持明顯距離
+      yellowLineY = Math.max(92, Math.min(130, H * 0.17));
+      gateY = yellowLineY + Math.max(76, Math.min(108, H * 0.14));
+
+      player.y = H - 46;
+      player.x = Math.max(30, Math.min(W - 30, player.x));
+    }
+
+    // 乘客種類與血量定義（依需求設定）
+    const PASSENGER_TYPES = {
+      innocent: {
+        name: '無辜旅客', emoji: '😊', item: '', color: '#64748b',
+        radius: 21, speed: 1.0, maxHp: 0, points: -50
+      },
+      drink: {
+        name: '喝飲料', emoji: '😋', item: '🧋', color: '#0ea5e9',
+        radius: 22, speed: 1.05, maxHp: 1, points: 100
+      },
+      chicken: {
+        name: '吃雞排', emoji: '🤤', item: '🍗', color: '#f59e0b',
+        radius: 24, speed: 0.88, maxHp: 2, points: 200
+      },
+      water: {
+        name: '喝水', emoji: '😌', item: '💧', color: '#06b6d4',
+        radius: 22, speed: 1.18, maxHp: 3, points: 300
+      },
+      bento: {
+        name: '吃便當', emoji: '🤩', item: '🍱', color: '#ef4444',
+        radius: 26, speed: 0.82, maxHp: 4, points: 400
+      }
+    };
+
+    const COMPLAINT_TEXTS = ['我只是喝口水！', '快吃完了！', '態度很差！', '沒看到標示啦！', '我要發 threads！'];
+
+    // 子彈數值（依需求設定）
+    const BULLET_DEFS = {
+      warn: {
+        name: '禁止飲食', damage: 1, speed: 620, cooldown: 0.18, radius: 13
+      },
+      ticket: {
+        name: '開你罰單', damage: 2, speed: 340, cooldown: 0.48, radius: 16
+      }
+    };
+
+    const MAX_KPI = 5;
+
+    let gameState = 'start'; // start | playing | gameover
+    let score = 0;
+    let kpi = MAX_KPI;
+    let policeCharges = 1;
+    let caughtCount = 0;
+    let elapsedTime = 0;
+    let waveIndex = 1;
+    let spawnTimer = 0;
+    let powerupTimer = 14;
+    let lastTime = 0;
+    let shakeTimer = 0;
+    let policeFlashTimer = 0;
+    let gateFlashTimers = [0, 0, 0, 0, 0];
+
+    const player = {
+      x: 300,
+      y: 600,
+      speed: 370,
+      cooldownWarn: 0,
+      cooldownTicket: 0,
+      hitFlash: 0
+    };
+
+    let bullets = [];
+    let passengers = [];
+    let complaints = [];
+    let powerups = [];
+    let floatTexts = [];
+    let particles = [];
+
+    const keys = { left: false, right: false };
+    let isDragging = false;
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // 波次難度設定
+    function getWaveInfo(timeSec) {
+      if (timeSec < 25) {
+        return { index: 1, name: '平日離峰', spawnInterval: 1.85, speedMult: 0.95, innocentChance: 0.2 };
+      } else if (timeSec < 60) {
+        return { index: 2, name: '下班尖峰', spawnInterval: 1.32, speedMult: 1.18, innocentChance: 0.18 };
+      } else {
+        const extra = Math.floor((timeSec - 60) / 30);
+        return {
+          index: 3 + extra,
+          name: `跨年散場 Lv.${1 + extra}`,
+          spawnInterval: Math.max(0.75, 1.02 - extra * 0.08),
+          speedMult: Math.min(1.75, 1.32 + extra * 0.1),
+          innocentChance: 0.15
+        };
+      }
+    }
+
+    function updateHUD() {
+      hudScore.textContent = score.toLocaleString();
+      hudWave.textContent = getWaveInfo(elapsedTime).name;
+      hudPolice.textContent = policeCharges;
+      btnPoliceCount.textContent = policeCharges;
+      hudHp.textContent = kpi;
+
+      const pct = Math.max(0, Math.min(100, (kpi / MAX_KPI) * 100));
+      kpiBar.style.width = `${pct}%`;
+      if (pct > 60) {
+        kpiBar.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
+        hudHp.style.color = '#6ee7b7';
+      } else if (pct > 30) {
+        kpiBar.style.background = 'linear-gradient(90deg, #f59e0b, #fbbf24)';
+        hudHp.style.color = '#fde047';
+      } else {
+        kpiBar.style.background = 'linear-gradient(90deg, #ef4444, #fb7185)';
+        hudHp.style.color = '#fb7185';
+      }
+
+      if (policeCharges > 0) {
+        btnPolice.classList.remove('disabled');
+      } else {
+        btnPolice.classList.add('disabled');
+      }
+
+      cdWarnEl.style.width = `${(player.cooldownWarn / BULLET_DEFS.warn.cooldown) * 100}%`;
+      cdTicketEl.style.width = `${(player.cooldownTicket / BULLET_DEFS.ticket.cooldown) * 100}%`;
+    }
+
+    function addFloatText(text, x, y, color = '#fff', size = 18) {
+      const clampedX = Math.max(76, Math.min(W - 76, x));
+      floatTexts.push({ text, x: clampedX, y, color, size, life: 1.15, maxLife: 1.15, vy: -52 });
+    }
+
+    function spawnParticles(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 60 + Math.random() * 140;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7
+        });
+      }
+    }
+
+    // =========================================================================
+    // 3. 遊戲動作
+    // =========================================================================
+    function shoot(type) {
+      if (gameState !== 'playing') return;
+      sfx.init();
+      const def = BULLET_DEFS[type];
+      if (type === 'warn') {
+        if (player.cooldownWarn > 0) return;
+        player.cooldownWarn = def.cooldown;
+        sfx.shootWarn();
+      } else {
+        if (player.cooldownTicket > 0) return;
+        player.cooldownTicket = def.cooldown;
+        sfx.shootTicket();
+      }
+      bullets.push({
+        type,
+        x: player.x,
+        y: player.y - 26,
+        vy: -def.speed,
+        damage: def.damage,
+        radius: def.radius
+      });
+    }
+
+    function activatePolice() {
+      if (gameState !== 'playing') return;
+      if (policeCharges <= 0) {
+        sfx.error();
+        addFloatText('目前沒有捷警支援！', player.x, player.y - 44, '#fca5a5', 15);
+        return;
+      }
+      sfx.init();
+      policeCharges--;
+      policeFlashTimer = 0.7;
+      shakeTimer = 0.35;
+      sfx.policeSiren();
+
+      let cleared = 0;
+      let totalBonus = 0;
+      for (let i = passengers.length - 1; i >= 0; i--) {
+        const p = passengers[i];
+        // 清空畫面上所有違規者（完全不影響無辜旅客）
+        if (p.type !== 'innocent') {
+          const def = PASSENGER_TYPES[p.type];
+          cleared++;
+          caughtCount++;
+          totalBonus += def.points;
+          spawnParticles(p.x, p.y, '#38bdf8', 16);
+          spawnParticles(p.x, p.y, '#facc15', 10);
+          passengers.splice(i, 1);
+        }
+      }
+      // 順便清空客訴泡泡
+      complaints = [];
+
+      if (cleared > 0) {
+        score += totalBonus;
+        addFloatText(`👮 捷警支援！取締 ${cleared} 人 +${totalBonus}`, W / 2, H * 0.48, '#fde047', 22);
+      } else {
+        addFloatText(`👮 捷警到場！（目前無違規者）`, W / 2, H * 0.48, '#7dd3fc', 18);
+      }
+      updateHUD();
+    }
+
+    function spawnPassenger() {
+      const wave = getWaveInfo(elapsedTime);
+      const gateCount = 4;
+      const laneW = W / gateCount;
+      const gateIdx = Math.floor(Math.random() * gateCount);
+      const x = gateIdx * laneW + laneW / 2 + (Math.random() - 0.5) * 18;
+
+      const r = Math.random();
+      let typeKey = 'drink';
+      if (r < wave.innocentChance) {
+        typeKey = 'innocent';
+      } else {
+        const v = Math.random();
+        if (v < 0.30) typeKey = 'drink';
+        else if (v < 0.58) typeKey = 'chicken';
+        else if (v < 0.80) typeKey = 'water';
+        else typeKey = 'bento';
+      }
+
+      const def = PASSENGER_TYPES[typeKey];
+      passengers.push({
+        type: typeKey,
+        x,
+        y: 20,
+        gateIdx,
+        crossedLine: false,
+        passedGate: false,
+        hp: def.maxHp,
+        maxHp: def.maxHp,
+        hitFlash: 0,
+        radius: def.radius,
+        speed: (48 + Math.random() * 14) * def.speed * wave.speedMult,
+        swayPhase: Math.random() * Math.PI * 2,
+        complaintTimer: 2.5 + Math.random() * 3.0
+      });
+    }
+
+    function spawnPowerup() {
+      const x = 42 + Math.random() * (W - 84);
+      powerups.push({
+        x,
+        y: -24,
+        vy: 82,
+        radius: 19,
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function startGame() {
+      sfx.init();
+      score = 0;
+      kpi = MAX_KPI;
+      policeCharges = 1; // 開場附贈 1 次呼叫捷警方便體驗
+      caughtCount = 0;
+      elapsedTime = 0;
+      waveIndex = 1;
+      spawnTimer = 0.5;
+      powerupTimer = 14 + Math.random() * 6;
+      shakeTimer = 0;
+      policeFlashTimer = 0;
+      bullets = [];
+      passengers = [];
+      complaints = [];
+      powerups = [];
+      floatTexts = [];
+      particles = [];
+      player.x = W / 2;
+      player.y = H - 46;
+      player.cooldownWarn = 0;
+      player.cooldownTicket = 0;
+      player.hitFlash = 0;
+      gameState = 'playing';
+      startOverlay.classList.add('hidden');
+      gameoverOverlay.classList.add('hidden');
+      updateHUD();
+      spawnPassenger();
+    }
+
+    function endGame() {
+      gameState = 'gameover';
+      sfx.gameOver();
+      finalScoreEl.textContent = score.toLocaleString();
+      finalWaveEl.textContent = getWaveInfo(elapsedTime).name;
+      finalCaughtEl.textContent = `${caughtCount} 人`;
+      gameoverOverlay.classList.remove('hidden');
+    }
+
+    function loseKpi(reason, x, y, scorePenalty = 0) {
+      kpi = Math.max(0, kpi - 1);
+      if (scorePenalty > 0) score = Math.max(0, score - scorePenalty);
+      shakeTimer = 0.25;
+      player.hitFlash = 0.5;
+      sfx.damage();
+      addFloatText(reason, x, y, '#ff6b6b', 17);
+      spawnParticles(x, y, '#ef4444', 14);
+      updateHUD();
+      if (kpi <= 0) {
+        endGame();
+      }
+    }
+
+    // =========================================================================
+    // 4. 更新邏輯 (Update)
+    // =========================================================================
+    function update(dt) {
+      if (gameState !== 'playing') return;
+
+      elapsedTime += dt;
+      if (shakeTimer > 0) shakeTimer -= dt;
+      if (policeFlashTimer > 0) policeFlashTimer -= dt;
+      if (player.cooldownWarn > 0) player.cooldownWarn = Math.max(0, player.cooldownWarn - dt);
+      if (player.cooldownTicket > 0) player.cooldownTicket = Math.max(0, player.cooldownTicket - dt);
+      if (player.hitFlash > 0) player.hitFlash -= dt;
+
+      for (let i = 0; i < gateFlashTimers.length; i++) {
+        if (gateFlashTimers[i] > 0) gateFlashTimers[i] -= dt;
+      }
+
+      // 玩家左右移動
+      let moveDir = 0;
+      if (keys.left) moveDir -= 1;
+      if (keys.right) moveDir += 1;
+      player.x += moveDir * player.speed * dt;
+      player.x = Math.max(28, Math.min(W - 28, player.x));
+
+      // 生成旅客
+      const wave = getWaveInfo(elapsedTime);
+      if (wave.index > waveIndex) {
+        waveIndex = wave.index;
+        addFloatText(`進入 ${wave.name}！`, W / 2, H * 0.42, '#fde047', 23);
+      }
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnPassenger();
+        spawnTimer = wave.spawnInterval;
+      }
+
+      // 隨機掉落【呼叫捷警】道具
+      powerupTimer -= dt;
+      if (powerupTimer <= 0) {
+        spawnPowerup();
+        powerupTimer = 18 + Math.random() * 10;
+      }
+
+      // 更新道具
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const pu = powerups[i];
+        pu.wobble += dt * 4;
+        pu.y += pu.vy * dt;
+        pu.x += Math.sin(pu.wobble) * 18 * dt;
+        if (pu.y > H + 30) {
+          powerups.splice(i, 1);
+          continue;
+        }
+        const dist = Math.hypot(pu.x - player.x, pu.y - player.y);
+        if (dist < pu.radius + 26) {
+          policeCharges++;
+          sfx.pickup();
+          addFloatText('獲得 👮 呼叫捷警！(+1)', pu.x, pu.y - 20, '#fde047', 17);
+          spawnParticles(pu.x, pu.y, '#facc15', 14);
+          powerups.splice(i, 1);
+        }
+      }
+
+      // 更新子彈
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.y += b.vy * dt;
+        if (b.y < -30) {
+          bullets.splice(i, 1);
+          continue;
+        }
+
+        let hit = false;
+        for (let j = passengers.length - 1; j >= 0; j--) {
+          const p = passengers[j];
+          const dist = Math.hypot(b.x - p.x, b.y - p.y);
+          if (dist < b.radius + p.radius - 2) {
+            hit = true;
+            handleBulletHit(b, p, j);
+            break;
+          }
+        }
+        if (hit) bullets.splice(i, 1);
+      }
+
+      // 更新旅客
+      for (let i = passengers.length - 1; i >= 0; i--) {
+        const p = passengers[i];
+        p.swayPhase += dt * 4;
+        p.y += p.speed * dt;
+        if (p.hitFlash > 0) p.hitFlash -= dt;
+
+        // 是否已跨過黃色禁止飲食線
+        if (!p.crossedLine && p.y >= yellowLineY) {
+          p.crossedLine = true;
+        }
+        // 是否通過閘門（發出悠遊卡「逼！」聲）
+        if (!p.passedGate && p.y >= gateY) {
+          p.passedGate = true;
+          gateFlashTimers[p.gateIdx] = 0.25;
+          sfx.gateBeep();
+        }
+
+        // 違規者越線後機率發射客訴泡泡
+        if (p.crossedLine && p.type !== 'innocent') {
+          p.complaintTimer -= dt;
+          if (p.complaintTimer <= 0) {
+            p.complaintTimer = 3.4 + Math.random() * 3.0;
+            const text = COMPLAINT_TEXTS[Math.floor(Math.random() * COMPLAINT_TEXTS.length)];
+            complaints.push({
+              x: p.x,
+              y: p.y + 18,
+              vy: 145 + wave.index * 12,
+              text,
+              w: Math.max(84, text.length * 14 + 14),
+              h: 26
+            });
+          }
+        }
+
+        // 違規者抵達月台區
+        if (p.y > H - 16) {
+          if (p.type !== 'innocent') {
+            loseKpi('違規者溜進月台！', p.x, H - 64);
+          }
+          passengers.splice(i, 1);
+        }
+      }
+
+      // 更新客訴泡泡
+      for (let i = complaints.length - 1; i >= 0; i--) {
+        const c = complaints[i];
+        c.y += c.vy * dt;
+        if (c.y > H + 40) {
+          complaints.splice(i, 1);
+          continue;
+        }
+        if (Math.abs(c.x - player.x) < c.w / 2 + 12 && Math.abs(c.y - player.y) < c.h / 2 + 20) {
+          loseKpi('被客訴擊中！', player.x, player.y - 40);
+          complaints.splice(i, 1);
+        }
+      }
+
+      // 更新浮動文字
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const f = floatTexts[i];
+        f.y += f.vy * dt;
+        f.life -= dt;
+        if (f.life <= 0) floatTexts.splice(i, 1);
+      }
+
+      // 更新粒子特效
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function handleBulletHit(bullet, p, pIndex) {
+      const def = PASSENGER_TYPES[p.type];
+
+      // 規則 1：尚未跨過黃色禁止飲食線（非付費區）
+      if (!p.crossedLine) {
+        score = Math.max(0, score - 50);
+        sfx.error();
+        addFloatText('還沒越線！-50分', p.x, p.y - 22, '#fca5a5', 15);
+        spawnParticles(p.x, p.y, '#ef4444', 6);
+        return;
+      }
+
+      // 規則 2：誤射無辜旅客
+      if (p.type === 'innocent') {
+        loseKpi('誤射無辜旅客！-50分', p.x, p.y - 24, 50);
+        return;
+      }
+
+      // 規則 3：擊中違規者，扣減 HP
+      p.hp -= bullet.damage;
+      p.hitFlash = 0.16;
+
+      if (p.hp <= 0) {
+        score += def.points;
+        caughtCount++;
+        sfx.defeat();
+        addFloatText(`+${def.points} 分`, p.x, p.y - 20, bullet.type === 'ticket' ? '#fdba74' : '#7dd3fc', 20);
+        spawnParticles(p.x, p.y, bullet.type === 'ticket' ? '#fb923c' : '#38bdf8', 15);
+        passengers.splice(pIndex, 1);
+      } else {
+        sfx.hit();
+        addFloatText(`-${bullet.damage}`, p.x, p.y - 24, '#fde047', 16);
+        spawnParticles(p.x, p.y, '#facc15', 7);
+      }
+    }
+
+    // =========================================================================
+    // 5. 繪圖渲染 (Render)
+    // =========================================================================
+    function drawScene() {
+      // 最上方：非付費區（淺灰白地磚）
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, W, gateY);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, gateY); ctx.stroke();
+      }
+      for (let y = 0; y < gateY; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // 非付費區標示
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.35)';
+      ctx.font = 'bold 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('非付費區（此區飲食不罰）', W / 2, 22);
+
+      // 下方：付費區（捷運藍灰地磚）
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(0, gateY, W, H - gateY);
+
+      ctx.strokeStyle = '#bfdbfe';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x, gateY); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = gateY; y < H; y += 48) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(30, 64, 175, 0.14)';
+      ctx.font = '900 28px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText('付費區', W / 2, gateY + 95);
+
+      // 底部月台區邊界
+      ctx.fillStyle = '#0f3460';
+      ctx.fillRect(0, H - 14, W, 14);
+      ctx.fillStyle = '#facc15';
+      for (let x = 0; x < W; x += 28) {
+        ctx.fillRect(x, H - 14, 14, 6);
+      }
+
+      // ★ 黃色「禁止飲食線」（往非付費區退開，不緊貼閘門）
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(0, yellowLineY - 12, W, 24);
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, yellowLineY - 12);
+      ctx.lineTo(W, yellowLineY - 12);
+      ctx.moveTo(0, yellowLineY + 12);
+      ctx.lineTo(W, yellowLineY + 12);
+      ctx.stroke();
+
+      // ★ 上下顛倒（旋轉180度）的「進入此區 禁止飲食」文字，給由上往下進站的旅客閱讀
+      ctx.save();
+      ctx.translate(W / 2, yellowLineY);
+      ctx.rotate(Math.PI);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('進入此區 禁止飲食', 0, 0);
+      ctx.restore();
+
+      // 黃線與閘門之間的緩衝區淡黃底提示
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+      ctx.fillRect(0, yellowLineY + 12, W, gateY - (yellowLineY + 12));
+
+      // 捷運閘門柱
+      const gateCount = 4;
+      const laneW = W / gateCount;
+      for (let i = 0; i <= gateCount; i++) {
+        const gx = i * laneW;
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.roundRect(gx - 12, gateY - 22, 24, 44, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 刷卡燈號
+        const flash = gateFlashTimers[i] > 0 || gateFlashTimers[i - 1] > 0;
+        ctx.fillStyle = flash ? '#4ade80' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(gx, gateY, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawPassengers() {
+      for (const p of passengers) {
+        const def = PASSENGER_TYPES[p.type];
+        const wobbleX = Math.sin(p.swayPhase) * 2;
+        const px = p.x + wobbleX;
+        const py = p.y;
+
+        ctx.save();
+        // 腳下陰影
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(px, py + def.radius * 0.85, def.radius * 0.72, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 身體圓形
+        ctx.fillStyle = p.hitFlash > 0 ? '#fef08a' : (p.crossedLine ? '#ffffff' : '#e2e8f0');
+        ctx.strokeStyle = p.crossedLine ? def.color : '#94a3b8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(px, py, def.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 表情 Emoji
+        ctx.font = `${Math.round(def.radius * 1.05)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(def.emoji, px, py + 1);
+
+        // 手上飲食 Emoji
+        if (def.item) {
+          ctx.font = '19px sans-serif';
+          ctx.fillText(def.item, px + def.radius * 0.75, py + def.radius * 0.4);
+        }
+
+        // 違規者上方顯示血量條 (HP bar)
+        if (p.type !== 'innocent' && p.maxHp > 0) {
+          const barW = 34;
+          const barH = 6;
+          const bx = px - barW / 2;
+          const by = py - def.radius - 12;
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 4);
+          ctx.fill();
+
+          const ratio = Math.max(0, p.hp / p.maxHp);
+          ctx.fillStyle = ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#facc15' : '#ef4444');
+          ctx.beginPath();
+          ctx.roundRect(bx, by, barW * ratio, barH, 3);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawPowerups() {
+      for (const pu of powerups) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+        ctx.beginPath();
+        ctx.arc(pu.x, pu.y, pu.radius + 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1d4ed8';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(pu.x, pu.y, pu.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👮', pu.x, pu.y + 1);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 10px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.fillText('捷警', pu.x, pu.y + pu.radius + 10);
+        ctx.restore();
+      }
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      const px = player.x;
+      const py = player.y;
+      if (player.hitFlash > 0 && Math.floor(player.hitFlash * 20) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
+      }
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 24, 24, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 制服身體
+      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(px - 18, py - 8, 36, 32, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // 反光黃條
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px - 16, py + 2, 32, 6);
+
+      // 頭
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(px, py - 14, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 站務員帽
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.arc(px, py - 19, 15, Math.PI, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px - 17, py - 20, 34, 4);
+
+      // 眼睛
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px - 5, py - 13, 2, 0, Math.PI * 2);
+      ctx.arc(px + 5, py - 13, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 10px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('站務員', px, py + 36);
+      ctx.restore();
+    }
+
+    function drawBullets() {
+      for (const b of bullets) {
+        ctx.save();
+        if (b.type === 'warn') {
+          ctx.fillStyle = '#0ea5e9';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = '15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🚫', b.x, b.y + 1);
+        } else {
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(b.x - 16, b.y - 13, 32, 26, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = '17px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🧾', b.x, b.y + 1);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawComplaints() {
+      for (const c of complaints) {
+        ctx.save();
+        ctx.fillStyle = '#fff1f2';
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#be123c';
+        ctx.font = 'bold 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.text, c.x, c.y + 1);
+        ctx.restore();
+      }
+    }
+
+    function drawEffects() {
+      // 捷警支援紅藍閃燈特效
+      if (policeFlashTimer > 0) {
+        const isBlue = Math.floor(policeFlashTimer * 18) % 2 === 0;
+        ctx.fillStyle = isBlue ? 'rgba(59, 130, 246, 0.25)' : 'rgba(239, 68, 68, 0.25)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      for (const pt of particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const f of floatTexts) {
+        const alpha = Math.max(0, f.life / f.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `900 ${f.size}px "PingFang TC", "Microsoft JhengHei", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeText(f.text, f.x, f.y);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      ctx.save();
+      if (shakeTimer > 0) {
+        const mag = 6 * (shakeTimer / 0.35);
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+      drawScene();
+      drawPowerups();
+      drawPassengers();
+      drawBullets();
+      drawComplaints();
+      drawPlayer();
+      drawEffects();
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 6. 事件綁定（鍵盤、滑鼠、觸控）
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft') keys.left = true;
+      if (e.code === 'ArrowRight') keys.right = true;
+      if (e.code === 'Space' || e.code === 'KeyZ') {
+        e.preventDefault();
+        shoot('warn');
+      }
+      if (e.code === 'KeyX' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        e.preventDefault();
+        shoot('ticket');
+      }
+      if (e.code === 'KeyA') {
+        e.preventDefault();
+        activatePolice();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft') keys.left = false;
+      if (e.code === 'ArrowRight') keys.right = false;
+    });
+
+    function setPlayerFromClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      player.x = Math.max(28, Math.min(W - 28, clientX - rect.left));
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (gameState !== 'playing') return;
+      isDragging = true;
+      setPlayerFromClientX(e.clientX);
+      if (e.button === 2) shoot('ticket');
+      else shoot('warn');
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      if (isDragging && gameState === 'playing') setPlayerFromClientX(e.clientX);
+    });
+    window.addEventListener('mouseup', () => isDragging = false);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (gameState !== 'playing') return;
+      isDragging = true;
+      setPlayerFromClientX(e.touches[0].clientX);
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (isDragging && gameState === 'playing') {
+        setPlayerFromClientX(e.touches[0].clientX);
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => isDragging = false);
+
+    // 底部按鈕控制
+    const bindHold = (el, keyName) => {
+      el.addEventListener('mousedown', () => keys[keyName] = true);
+      el.addEventListener('mouseup', () => keys[keyName] = false);
+      el.addEventListener('mouseleave', () => keys[keyName] = false);
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; });
+      el.addEventListener('touchend', () => keys[keyName] = false);
+    };
+    bindHold(document.getElementById('btn-left'), 'left');
+    bindHold(document.getElementById('btn-right'), 'right');
+
+    document.getElementById('btn-warn').addEventListener('click', () => shoot('warn'));
+    document.getElementById('btn-ticket').addEventListener('click', () => shoot('ticket'));
+    btnPolice.addEventListener('click', activatePolice);
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    muteBtn.addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    window.onload = function () {
+      resizeCanvas();
+      render();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
